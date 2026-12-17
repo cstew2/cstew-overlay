@@ -1,0 +1,138 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index b35ce688e..60f3c4d68 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -210,6 +210,8 @@ set_package_properties(Python3 PROPERTIES
+ 	TYPE REQUIRED
+ )
+ 
++find_package(fmt CONFIG REQUIRED)
++
+ # Optional dependencies.
+ check_glob()
+ check_system()
+diff --git a/kernel/driver.cc b/kernel/driver.cc
+index 0e4601716..e08c140d1 100644
+--- a/kernel/driver.cc
++++ b/kernel/driver.cc
+@@ -20,7 +20,7 @@
+ #include "kernel/yosys.h"
+ #include "kernel/hashlib.h"
+ #define CXXOPTS_VECTOR_DELIMITER '\0'
+-#include "libs/cxxopts/include/cxxopts.hpp"
++#include <cxxopts.hpp>
+ #include <iostream>
+ #include <chrono>
+ 
+diff --git a/libs/CMakeLists.txt b/libs/CMakeLists.txt
+index 91cde8cab..e81a0220d 100644
+--- a/libs/CMakeLists.txt
++++ b/libs/CMakeLists.txt
+@@ -1,84 +1,34 @@
++find_package(PkgConfig REQUIRED)
++
++# Keep bundled Yosys libraries.
+ add_subdirectory(bigint)
+-add_subdirectory(cxxopts)
+ add_subdirectory(dlfcn-win32)
+ add_subdirectory(ezsat)
+ add_subdirectory(fst)
+-add_subdirectory(json11)
+-add_subdirectory(minisat)
+ add_subdirectory(sha1)
+ add_subdirectory(subcircuit)
+ 
+-add_library(symfpu INTERFACE)
+-target_include_directories(symfpu INTERFACE
+-    ${CMAKE_CURRENT_SOURCE_DIR}
+-)
+-
+-block()
+-    set(BUILD_SHARED_LIBS OFF)
+-    include(FetchContent)
+-    set(FETCHCONTENT_FULLY_DISCONNECTED ON)
++# System cxxopts (header-only).
++find_package(cxxopts CONFIG REQUIRED)
++if(TARGET cxxopts::cxxopts AND NOT TARGET cxxopts)
++    add_library(cxxopts INTERFACE IMPORTED GLOBAL)
++    target_link_libraries(cxxopts INTERFACE cxxopts::cxxopts)
++endif()
++ 
++# System json11.
++pkg_check_modules(JSON11 REQUIRED IMPORTED_TARGET GLOBAL json11)
+ 
+-    if(NOT YOSYS_USE_BUNDLED_LIBS)
+-        find_package(fmt 12.2 QUIET GLOBAL)
+-    endif()
+-    if(fmt_FOUND)
+-        set(SLANG_USE_SYSTEM_FMT ON)
+-    else()
+-        option(FMT_INSTALL OFF)
+-        FetchContent_Declare(
+-            fmt
+-            EXCLUDE_FROM_ALL
+-            SOURCE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/fmt
+-        )
+-        FetchContent_MakeAvailable(fmt)
+-        add_subdirectory(fmt)
+-    endif()
++yosys_core(json11 INTERFACE)
++target_link_libraries(yosys_json11 INTERFACE PkgConfig::JSON11)
+ 
+-    if(NOT YOSYS_USE_BUNDLED_LIBS)
+-        find_package(tomlplusplus 3.4 QUIET)
+-    endif()
+-    if(tomlplusplus_FOUND)
+-        set(SLANG_USE_SYSTEM_TOMLPLUSPLUS ON)
+-    else()
+-        FetchContent_Declare(
+-            tomlplusplus
+-            EXCLUDE_FROM_ALL
+-            SOURCE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/tomlplusplus
+-        )
+-        FetchContent_MakeAvailable(tomlplusplus)
+-    endif()
++# System MiniSAT.
++find_package(minisat CONFIG REQUIRED)
+ 
+-    if(NOT YOSYS_USE_BUNDLED_LIBS)
+-        find_package(Boost 1.87.0 CONFIG QUIET)
+-    endif()
+-    if(Boost_FOUND)
+-        set(SLANG_USE_SYSTEM_BOOST ON)
+-    else()
+-        FetchContent_Declare(
+-            boost_regex
+-            EXCLUDE_FROM_ALL
+-            SOURCE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/boost_regex
+-            SOURCE_SUBDIR _no_build_
+-        )
+-        FetchContent_MakeAvailable(boost_regex)
+-    endif()
++yosys_core(minisat INTERFACE)
++target_link_libraries(yosys_minisat INTERFACE minisat)
+ 
+-    if (NOT YOSYS_WITHOUT_SLANG)
+-        set(SLANG_USE_MIMALLOC OFF)
+-        add_subdirectory(slang)
+-        # Headers autodetect based on <boost/config.hpp> but when version
+-        # does exist but does not match requirements it becomes problematic
+-        if(NOT Boost_FOUND)
+-            target_compile_definitions(slang_slang PRIVATE BOOST_REGEX_STANDALONE)
+-        endif()
+-        if (SLANG_INCLUDE_TOOLS)
+-            # Temporary to prevent build issues
+-            set_target_properties(slang_tidy_obj_lib PROPERTIES YOSYS_IS_ABC ON)
+-
+-            install(TARGETS slang_driver RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+-            install(TARGETS slang_hier RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+-            install(TARGETS slang_reflect RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+-            install(TARGETS slang_tidy RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+-        endif()
+-    endif()
+-endblock()
++# Bundled symfpu (header-only).
++add_library(symfpu INTERFACE)
++target_include_directories(symfpu INTERFACE
++    ${CMAKE_CURRENT_SOURCE_DIR}
++)

@@ -1,0 +1,766 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index b254665981..229c82f50b 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -55,7 +55,6 @@ if (YUZU_STATIC_ROOM)
+     set(YUZU_CMD OFF)
+     set(ENABLE_CUBEB OFF)
+     set(ENABLE_UPDATE_CHECKER OFF)
+-    set(USE_DISCORD_PRESENCE OFF)
+     set(BUILD_TESTING OFF)
+     set(ENABLE_WEB_SERVICE OFF)
+     set(ENABLE_LIBUSB OFF)
+@@ -269,8 +268,6 @@ mark_as_advanced(FORCE ENABLE_OPENGL)
+ option(ENABLE_WEB_SERVICE "Enable web services (telemetry, etc.)" ON)
+ option(ENABLE_WIFI_SCAN "Enable WiFi scanning" OFF)
+ 
+-cmake_dependent_option(USE_DISCORD_PRESENCE "Enables Discord Rich Presence" OFF "ENABLE_QT" OFF)
+-
+ option(YUZU_TESTS "Compile tests" "${BUILD_TESTING}")
+ 
+ # Install udev rules on Linux (mainly for gyros)
+@@ -575,7 +572,6 @@ if (NOT YUZU_STATIC_ROOM)
+     find_package(VulkanUtilityLibraries)
+     find_package(SimpleIni)
+     find_package(sirit)
+-    find_package(gamemode)
+     find_package(frozen)
+ 
+     if (ARCHITECTURE_riscv64)
+@@ -594,10 +590,6 @@ if (NOT YUZU_STATIC_ROOM)
+         find_package(SDL3)
+     endif()
+ 
+-    if (USE_DISCORD_PRESENCE)
+-        find_package(DiscordRPC)
+-    endif()
+-
+     if (ENABLE_CUBEB)
+         find_package(cubeb)
+     endif()
+diff --git a/CMakeModules/find/FindDiscordRPC.cmake b/CMakeModules/find/FindDiscordRPC.cmake
+deleted file mode 100644
+index a498cb0f26..0000000000
+--- a/CMakeModules/find/FindDiscordRPC.cmake
++++ /dev/null
+@@ -1,33 +0,0 @@
+-# SPDX-FileCopyrightText: Copyright 2026 Eden Emulator Project
+-# SPDX-License-Identifier: GPL-3.0-or-later
+-
+-# SPDX-FileCopyrightText: 2022 Alexandre Bouvier <contact@amb.tf>
+-#
+-# SPDX-License-Identifier: GPL-3.0-or-later
+-
+-find_package(DiscordRPC CONFIG QUIET)
+-
+-if (NOT DiscordRPC_FOUND)
+-    find_path(DiscordRPC_INCLUDE_DIR discord_rpc.h)
+-    find_library(DiscordRPC_LIBRARY discord-rpc)
+-
+-    include(FindPackageHandleStandardArgs)
+-    find_package_handle_standard_args(DiscordRPC
+-        REQUIRED_VARS
+-            DiscordRPC_LIBRARY
+-            DiscordRPC_INCLUDE_DIR
+-    )
+-
+-    if (DiscordRPC_FOUND AND NOT TARGET DiscordRPC::discord-rpc)
+-        add_library(DiscordRPC::discord-rpc UNKNOWN IMPORTED)
+-        set_target_properties(DiscordRPC::discord-rpc PROPERTIES
+-            IMPORTED_LOCATION "${DiscordRPC_LIBRARY}"
+-            INTERFACE_INCLUDE_DIRECTORIES "${DiscordRPC_INCLUDE_DIR}"
+-        )
+-    endif()
+-
+-    mark_as_advanced(
+-        DiscordRPC_INCLUDE_DIR
+-        DiscordRPC_LIBRARY
+-    )
+-endif()
+diff --git a/externals/CMakeLists.txt b/externals/CMakeLists.txt
+index cb1deceb96..4c54ef50c3 100644
+--- a/externals/CMakeLists.txt
++++ b/externals/CMakeLists.txt
+@@ -94,20 +94,6 @@ AddDependentPackages(vulkan-headers vulkan-utility-libraries)
+ # frozen
+ AddJsonPackage(frozen)
+ 
+-# DiscordRPC
+-if (USE_DISCORD_PRESENCE)
+-    if (ARCHITECTURE_arm64)
+-        add_compile_definitions(RAPIDJSON_ENDIAN=RAPIDJSON_LITTLEENDIAN)
+-    endif()
+-
+-    AddJsonPackage(discord-rpc)
+-
+-    if (DiscordRPC_ADDED)
+-        target_include_directories(discord-rpc INTERFACE ${DiscordRPC_SOURCE_DIR}/include)
+-        add_library(DiscordRPC::discord-rpc ALIAS discord-rpc)
+-    endif()
+-endif()
+-
+ # SimpleIni
+ AddJsonPackage(simpleini)
+ 
+@@ -314,13 +300,6 @@ if (ANDROID AND ARCHITECTURE_arm64)
+     AddJsonPackage(libadrenotools)
+ endif()
+ 
+-AddJsonPackage(gamemode)
+-
+-if (gamemode_ADDED)
+-    add_library(gamemode INTERFACE)
+-    target_include_directories(gamemode INTERFACE ${gamemode_SOURCE_DIR}/lib)
+-    add_library(gamemode::headers ALIAS gamemode)
+-endif()
+ 
+ # Breakpad
+ # TODO(crueter): Breakpad needs additional fetches
+diff --git a/src/android/app/src/main/java/org/yuzu/yuzu_emu/fragments/AboutFragment.kt b/src/android/app/src/main/java/org/yuzu/yuzu_emu/fragments/AboutFragment.kt
+index aa2b3c7df2..0e22ae5d37 100644
+--- a/src/android/app/src/main/java/org/yuzu/yuzu_emu/fragments/AboutFragment.kt
++++ b/src/android/app/src/main/java/org/yuzu/yuzu_emu/fragments/AboutFragment.kt
+@@ -100,7 +100,6 @@ class AboutFragment : Fragment() {
+             }
+         }
+ 
+-        binding.buttonDiscord.setOnClickListener { openLink(getString(R.string.discord_link)) }
+         binding.buttonStoat.setOnClickListener { openLink(getString(R.string.stoat_link)) }
+         binding.buttonX.setOnClickListener { openLink(getString(R.string.x_link)) }
+         binding.buttonWebsite.setOnClickListener { openLink(getString(R.string.website_link)) }
+diff --git a/src/qt_common/CMakeLists.txt b/src/qt_common/CMakeLists.txt
+index 8858b819d6..ca4f94ced8 100644
+--- a/src/qt_common/CMakeLists.txt
++++ b/src/qt_common/CMakeLists.txt
+@@ -7,9 +7,6 @@ add_library(qt_common STATIC
+     qt_common.h
+     qt_common.cpp
+ 
+-    gamemode.cpp
+-    gamemode.h
+-
+     config/uisettings.cpp
+     config/uisettings.h
+     config/qt_config.cpp
+@@ -38,7 +35,6 @@ add_library(qt_common STATIC
+     qt_string_lookup.h
+     qt_compat.h
+ 
+-    discord/discord.h
+     render/context.h
+     render/emu_thread.h render/emu_thread.cpp)
+ 
+@@ -48,20 +44,6 @@ endif()
+ 
+ create_target_directory_groups(qt_common)
+ 
+-if (USE_DISCORD_PRESENCE)
+-    target_sources(qt_common PRIVATE
+-        discord/discord_impl.cpp
+-        discord/discord_impl.h
+-    )
+-    target_link_libraries(qt_common PUBLIC DiscordRPC::discord-rpc httplib::httplib)
+-
+-    if (YUZU_USE_BUNDLED_OPENSSL)
+-        target_link_libraries(qt_common PUBLIC OpenSSL::SSL OpenSSL::Crypto)
+-    endif()
+-
+-    target_compile_definitions(qt_common PUBLIC USE_DISCORD_PRESENCE)
+-endif()
+-
+ # TODO(crueter)
+ target_link_libraries(qt_common PRIVATE Qt6::Widgets)
+ 
+@@ -86,7 +68,6 @@ target_compile_definitions(qt_common PUBLIC
+ 
+ target_link_libraries(qt_common PRIVATE core Qt6::Core Qt6::Concurrent SimpleIni::SimpleIni QuaZip::QuaZip)
+ target_link_libraries(qt_common PUBLIC frozen::frozen-headers Vulkan::Headers)
+-target_link_libraries(qt_common PRIVATE gamemode::headers frontend_common)
+ 
+ if (ENABLE_OPENGL)
+     target_compile_definitions(qt_common PUBLIC HAS_OPENGL)
+diff --git a/src/qt_common/config/shared_translation.cpp b/src/qt_common/config/shared_translation.cpp
+index 78927cd2c0..496928dcb1 100644
+--- a/src/qt_common/config/shared_translation.cpp
++++ b/src/qt_common/config/shared_translation.cpp
+@@ -422,7 +422,6 @@ std::unique_ptr<TranslationMap> InitializeTranslations(QObject* parent) {
+            tr("Whether or not to check for updates upon startup."));
+ 
+     // Linux
+-    INSERT(UISettings, enable_gamemode, tr("Enable Gamemode"), QString());
+ #ifdef __unix__
+     INSERT(UISettings, gui_force_x11, tr("Force X11 as Graphics Backend"), QString());
+     INSERT(UISettings, gui_hide_backend_warning, QString(), QString());
+diff --git a/src/qt_common/config/uisettings.h b/src/qt_common/config/uisettings.h
+index 834efaa1f8..b099f07899 100644
+--- a/src/qt_common/config/uisettings.h
++++ b/src/qt_common/config/uisettings.h
+@@ -143,23 +143,11 @@ struct Values {
+     Setting<std::string> skipped_update_tag{linkage, {}, "skipped_update_tag", Category::Ui};
+     Setting<unsigned long long> update_remind_at{linkage, 0, "update_remind_at", Category::Ui};
+ 
+-    // Linux/MinGW may support (requires libdl support)
+-    SwitchableSetting<bool> enable_gamemode{linkage,
+-#ifndef _MSC_VER
+-                                            true,
+-#else
+-                                            false,
+-#endif
+-                                            "enable_gamemode", Category::UiGeneral};
+ #ifdef __unix__
+     SwitchableSetting<bool> gui_force_x11{linkage, false, "gui_force_x11", Category::UiGeneral};
+     Setting<bool> gui_hide_backend_warning{linkage, false, "gui_hide_backend_warning",
+                                            Category::UiGeneral};
+ #endif
+-
+-    // Discord RPC
+-    Setting<bool> enable_discord_presence{linkage, false, "enable_discord_presence", Category::Ui};
+-
+     // logging
+     Setting<bool> show_console{linkage, false, "showConsole", Category::Ui};
+ 
+diff --git a/src/qt_common/discord/discord.h b/src/qt_common/discord/discord.h
+deleted file mode 100644
+index 3f73eae058..0000000000
+--- a/src/qt_common/discord/discord.h
++++ /dev/null
+@@ -1,27 +0,0 @@
+-// SPDX-FileCopyrightText: Copyright 2025 Eden Emulator Project
+-// SPDX-License-Identifier: GPL-3.0-or-later
+-
+-// SPDX-FileCopyrightText: 2018 Citra Emulator Project
+-// SPDX-License-Identifier: GPL-2.0-or-later
+-
+-#pragma once
+-
+-namespace DiscordRPC {
+-
+-class DiscordInterface {
+-public:
+-    virtual ~DiscordInterface() = default;
+-
+-    virtual void Pause() = 0;
+-    virtual void Update() = 0;
+-};
+-
+-class NullImpl : public DiscordInterface {
+-public:
+-    ~NullImpl() = default;
+-
+-    void Pause() override {}
+-    void Update() override {}
+-};
+-
+-} // namespace DiscordRPC
+diff --git a/src/qt_common/discord/discord_impl.cpp b/src/qt_common/discord/discord_impl.cpp
+deleted file mode 100644
+index 13273f80ce..0000000000
+--- a/src/qt_common/discord/discord_impl.cpp
++++ /dev/null
+@@ -1,136 +0,0 @@
+-// SPDX-FileCopyrightText: Copyright 2026 Eden Emulator Project
+-// SPDX-License-Identifier: GPL-3.0-or-later
+-
+-// SPDX-FileCopyrightText: 2018 Citra Emulator Project
+-// SPDX-License-Identifier: GPL-2.0-or-later
+-
+-#include <chrono>
+-#include <string>
+-
+-#include <QEventLoop>
+-#include <boost/algorithm/string/replace.hpp>
+-#include "common/httplib.h"
+-
+-#include <discord_rpc.h>
+-#include <fmt/format.h>
+-
+-#include "common/common_types.h"
+-#include "common/string_util.h"
+-#include "core/core.h"
+-#include "core/loader/loader.h"
+-
+-#include "discord_impl.h"
+-
+-#ifdef YUZU_BUNDLED_OPENSSL
+-#include <openssl/cert.h>
+-#endif
+-
+-namespace DiscordRPC {
+-
+-DiscordImpl::DiscordImpl(Core::System& system_) : system{system_} {
+-    DiscordEventHandlers handlers{};
+-    // The number is the client ID for Eden, it's used for images and the
+-    // application name
+-    Discord_Initialize("1397286652128264252", &handlers, 1, nullptr);
+-}
+-
+-DiscordImpl::~DiscordImpl() {
+-    Discord_ClearPresence();
+-    Discord_Shutdown();
+-}
+-
+-void DiscordImpl::Pause() {
+-    Discord_ClearPresence();
+-}
+-
+-std::string DiscordImpl::GetGameString(const std::string& title) {
+-    // Convert to lowercase
+-    std::string icon_name = Common::ToLower(title);
+-
+-    // Replace spaces with dashes
+-    std::replace(icon_name.begin(), icon_name.end(), ' ', '-');
+-    boost::replace_all(icon_name, "é", "e");
+-
+-    // Remove non-alphanumeric characters but keep dashes
+-    std::erase_if(icon_name, [](char c) { return !std::isalnum(c) && c != '-'; });
+-
+-    // Remove dashes from the start and end of the string
+-    icon_name.erase(icon_name.begin(), std::find_if(icon_name.begin(), icon_name.end(),
+-                                                    [](int ch) { return ch != '-'; }));
+-    icon_name.erase(
+-        std::find_if(icon_name.rbegin(), icon_name.rend(), [](int ch) { return ch != '-'; }).base(),
+-        icon_name.end());
+-
+-    // Remove double dashes
+-    icon_name.erase(std::unique(icon_name.begin(), icon_name.end(),
+-                                [](char a, char b) { return a == '-' && b == '-'; }),
+-                    icon_name.end());
+-
+-    return icon_name;
+-}
+-
+-static constexpr char DEFAULT_DISCORD_TEXT[] = "Lichii is an emulator for the Nintendo Switch";
+-static constexpr char DEFAULT_DISCORD_IMAGE[] =
+-    "https://git.eden-emu.dev/eden-emu/eden/raw/branch/master/dist/qt_themes/default/icons/256x256/"
+-    "eden.png";
+-
+-void DiscordImpl::UpdateGameStatus(std::string_view game_url, bool has_boxart) {
+-    const std::string url = std::string{has_boxart ? game_url : DEFAULT_DISCORD_IMAGE};
+-    s64 start_time = std::chrono::duration_cast<std::chrono::seconds>(
+-                         std::chrono::system_clock::now().time_since_epoch())
+-                         .count();
+-    DiscordRichPresence presence{};
+-
+-    presence.largeImageKey = url.c_str();
+-    presence.largeImageText = game_title.c_str();
+-    presence.smallImageKey = DEFAULT_DISCORD_IMAGE;
+-    presence.smallImageText = DEFAULT_DISCORD_TEXT;
+-    presence.state = game_title.c_str();
+-    presence.status_display_type = DiscordStatusDisplayType_State;
+-    presence.details = "Currently in game";
+-    presence.startTimestamp = start_time;
+-    Discord_UpdatePresence(&presence);
+-}
+-
+-void DiscordImpl::Update() {
+-    if (system.IsPoweredOn()) {
+-        system.GetAppLoader().ReadTitle(game_title);
+-
+-        // Used to format Icon URL for yuzu website game compatibility page
+-        std::string icon_name = GetGameString(game_title);
+-        auto const game_url = fmt::format(
+-            "https://raw.githubusercontent.com/eden-emulator/boxart/refs/heads/master/img/{}.png",
+-            icon_name);
+-
+-        httplib::SSLClient client(game_url);
+-        client.set_connection_timeout(3);
+-        client.set_read_timeout(3);
+-        client.set_follow_location(true);
+-
+-#ifdef YUZU_BUNDLED_OPENSSL
+-        client.load_ca_cert_store(kCert, sizeof(kCert));
+-#endif
+-
+-        httplib::Request request{
+-            .method = "HEAD",
+-            .path = game_url,
+-        };
+-
+-        auto res = client.send(request);
+-        UpdateGameStatus(game_url, res && res->status == 200);
+-
+-        return;
+-    }
+-
+-    s64 start_time = std::chrono::duration_cast<std::chrono::seconds>(
+-                         std::chrono::system_clock::now().time_since_epoch())
+-                         .count();
+-    DiscordRichPresence presence{};
+-    presence.largeImageKey = DEFAULT_DISCORD_IMAGE;
+-    presence.largeImageText = DEFAULT_DISCORD_TEXT;
+-    presence.status_display_type = DiscordStatusDisplayType_Name;
+-    presence.details = "Currently not in game";
+-    presence.startTimestamp = start_time;
+-    Discord_UpdatePresence(&presence);
+-}
+-} // namespace DiscordRPC
+diff --git a/src/qt_common/discord/discord_impl.h b/src/qt_common/discord/discord_impl.h
+deleted file mode 100644
+index 602e431482..0000000000
+--- a/src/qt_common/discord/discord_impl.h
++++ /dev/null
+@@ -1,35 +0,0 @@
+-// SPDX-FileCopyrightText: Copyright 2026 Eden Emulator Project
+-// SPDX-License-Identifier: GPL-3.0-or-later
+-
+-// SPDX-FileCopyrightText: 2018 Citra Emulator Project
+-// SPDX-License-Identifier: GPL-2.0-or-later
+-
+-#pragma once
+-
+-#include "discord.h"
+-
+-#include <string>
+-
+-namespace Core {
+-class System;
+-}
+-
+-namespace DiscordRPC {
+-
+-class DiscordImpl : public DiscordInterface {
+-public:
+-    DiscordImpl(Core::System& system_);
+-    ~DiscordImpl() override;
+-
+-    void Pause() override;
+-    void Update() override;
+-
+-private:
+-    std::string GetGameString(const std::string& title);
+-    void UpdateGameStatus(std::string_view game_url, bool use_default);
+-
+-    std::string game_title{};
+-    Core::System& system;
+-};
+-
+-} // namespace DiscordRPC
+diff --git a/src/qt_common/gamemode.cpp b/src/qt_common/gamemode.cpp
+deleted file mode 100644
+index b5fece244a..0000000000
+--- a/src/qt_common/gamemode.cpp
++++ /dev/null
+@@ -1,52 +0,0 @@
+-// SPDX-FileCopyrightText: Copyright 2026 Eden Emulator Project
+-// SPDX-License-Identifier: GPL-3.0-or-later
+-
+-// SPDX-FileCopyrightText: Copyright 2023 yuzu Emulator Project
+-// SPDX-License-Identifier: GPL-2.0-or-later
+-
+-// While technically available on al *NIX platforms, Linux is only available
+-// as the primary target of libgamemode.so - so warnings are suppressed
+-#ifdef __unix__
+-#include <gamemode_client.h>
+-#endif
+-#include "common/logging.h"
+-#include "qt_common/config/uisettings.h"
+-#include "qt_common/gamemode.h"
+-
+-namespace Common::FeralGamemode {
+-
+-/// @brief Start the gamemode client
+-void Start() noexcept {
+-    if (UISettings::values.enable_gamemode) {
+-#ifdef __unix__
+-        if (gamemode_request_start() < 0) {
+-#ifdef __linux__
+-            LOG_WARNING(Frontend, "{}", gamemode_error_string());
+-#else
+-            LOG_INFO(Frontend, "{}", gamemode_error_string());
+-#endif
+-        } else {
+-            LOG_INFO(Frontend, "Done");
+-        }
+-#endif
+-    }
+-}
+-
+-/// @brief Stop the gmemode client
+-void Stop() noexcept {
+-    if (UISettings::values.enable_gamemode) {
+-#ifdef __unix__
+-        if (gamemode_request_end() < 0) {
+-#ifdef __linux__
+-            LOG_WARNING(Frontend, "{}", gamemode_error_string());
+-#else
+-            LOG_INFO(Frontend, "{}", gamemode_error_string());
+-#endif
+-        } else {
+-            LOG_INFO(Frontend, "Done");
+-        }
+-#endif
+-    }
+-}
+-
+-} // namespace Common::FeralGamemode
+diff --git a/src/qt_common/gamemode.h b/src/qt_common/gamemode.h
+deleted file mode 100644
+index 10cac730e2..0000000000
+--- a/src/qt_common/gamemode.h
++++ /dev/null
+@@ -1,14 +0,0 @@
+-// SPDX-FileCopyrightText: Copyright 2025 Eden Emulator Project
+-// SPDX-License-Identifier: GPL-3.0-or-later
+-
+-// SPDX-FileCopyrightText: Copyright 2023 yuzu Emulator Project
+-// SPDX-License-Identifier: GPL-2.0-or-later
+-
+-#pragma once
+-
+-namespace Common::FeralGamemode {
+-
+-void Start() noexcept;
+-void Stop() noexcept;
+-
+-} // namespace Common::FeralGamemode
+diff --git a/src/yuzu/Info.plist b/src/yuzu/Info.plist
+index 3b4d6eb36b..2732924d8a 100644
+--- a/src/yuzu/Info.plist
++++ b/src/yuzu/Info.plist
+@@ -191,10 +191,5 @@ SPDX-License-Identifier: GPL-2.0-or-later
+     <key>ITSAppUsesNonExemptEncryption</key>
+     <false/>
+ 
+-    <!-- GC -->
+-    <!-- Game mode is supposed to be automatically enabled by the app category specification above,
+-        but for some reason it needs to be explicitly enabled with this key. -->
+-    <key>GCSupportsGameMode</key>
+-    <true/>
+ </dict>
+ </plist>
+diff --git a/src/yuzu/configuration/configure_web.cpp b/src/yuzu/configuration/configure_web.cpp
+index 987de5989a..78b361c7a9 100644
+--- a/src/yuzu/configuration/configure_web.cpp
++++ b/src/yuzu/configuration/configure_web.cpp
+@@ -45,10 +45,6 @@ ConfigureWeb::ConfigureWeb(QWidget* parent)
+ 
+     connect(ui->button_generate, &QPushButton::clicked, this, &ConfigureWeb::GenerateToken);
+ 
+-#ifndef USE_DISCORD_PRESENCE
+-    ui->discord_group->setVisible(false);
+-#endif
+-
+     SetConfiguration();
+     RetranslateUI();
+ }
+@@ -76,7 +72,6 @@ void ConfigureWeb::SetConfiguration() {
+ 
+     VerifyLogin();
+ 
+-    ui->toggle_discordrpc->setChecked(UISettings::values.enable_discord_presence.GetValue());
+ }
+ 
+ void ConfigureWeb::GenerateToken() {
+@@ -93,7 +88,6 @@ void ConfigureWeb::GenerateToken() {
+ }
+ 
+ void ConfigureWeb::ApplyConfiguration() {
+-    UISettings::values.enable_discord_presence = ui->toggle_discordrpc->isChecked();
+     Settings::values.eden_username = ui->edit_username->text().toStdString();
+     Settings::values.eden_token = ui->edit_token->text().toStdString();
+ }
+diff --git a/src/yuzu/configuration/configure_web.ui b/src/yuzu/configuration/configure_web.ui
+index 34900e3317..503850d310 100644
+--- a/src/yuzu/configuration/configure_web.ui
++++ b/src/yuzu/configuration/configure_web.ui
+@@ -136,22 +136,6 @@
+      </item>
+     </layout>
+    </item>
+-   <item>
+-    <widget class="QGroupBox" name="discord_group">
+-     <property name="title">
+-      <string>Discord Presence</string>
+-     </property>
+-     <layout class="QVBoxLayout" name="verticalLayout_21">
+-      <item>
+-       <widget class="QCheckBox" name="toggle_discordrpc">
+-        <property name="text">
+-         <string>Show Current Game in your Discord Status</string>
+-        </property>
+-       </widget>
+-      </item>
+-     </layout>
+-    </widget>
+-   </item>
+    <item>
+     <spacer name="verticalSpacer">
+      <property name="orientation">
+diff --git a/src/yuzu/main_window.cpp b/src/yuzu/main_window.cpp
+index 27691e4fa4..6420a5b9b9 100644
+--- a/src/yuzu/main_window.cpp
++++ b/src/yuzu/main_window.cpp
+@@ -25,7 +25,6 @@
+ #include "common/fs/ryujinx_compat.h"
+ #include "main_window.h"
+ #include "network/network.h"
+-#include "qt_common/discord/discord.h"
+ #include "ui_main.h"
+ 
+ // Other Yuzu stuff //
+@@ -198,8 +197,6 @@ static FileSys::VirtualFile VfsDirectoryCreateFileWrapper(const FileSys::Virtual
+ 
+ #endif
+ 
+-#include "qt_common/gamemode.h"
+-
+ #ifdef _WIN32
+ #include "common/windows/timer_resolution.h"
+ #include "core/core_timing.h"
+@@ -296,12 +293,6 @@ static void RemoveTitlebarFilter() {
+ 
+ using namespace Common::Literals;
+ 
+-#include "qt_common/discord/discord.h"
+-
+-#ifdef USE_DISCORD_PRESENCE
+-#include "qt_common/discord/discord_impl.h"
+-#endif
+-
+ #ifdef QT_STATICPLUGIN
+ #include <QtPlugin>
+ 
+@@ -405,7 +396,6 @@ MainWindow::MainWindow(bool has_broken_vulkan)
+     SetupSigInterrupts();
+ #endif
+ 
+-    SetGamemodeEnabled(UISettings::values.enable_gamemode.GetValue());
+ 
+     UISettings::RestoreWindowState(config);
+ 
+@@ -424,9 +414,6 @@ MainWindow::MainWindow(bool has_broken_vulkan)
+     default_theme_paths = QIcon::themeSearchPaths();
+     UpdateUITheme();
+ 
+-    SetDiscordEnabled(UISettings::values.enable_discord_presence.GetValue());
+-    discord_rpc->Update();
+-
+     play_time_manager = std::make_unique<PlayTime::PlayTimeManager>();
+ 
+     InitializeWidgets();
+@@ -2390,7 +2377,6 @@ bool MainWindow::OnShutdownBegin() {
+     QtCommon::system->SetShuttingDown(true);
+     status_bar_update_timer.stop();
+     LOG_INFO(Frontend, "Shutdown requested; waiting for emulation thread");
+-    discord_rpc->Pause();
+ 
+     RequestGameExit();
+     QtCommon::emu_thread->disconnect();
+@@ -2474,9 +2460,6 @@ void MainWindow::OnEmulationStopped() {
+ 
+     game_list->SetReportableProgramId(report_session ? report_session->program_id : 0);
+ 
+-    discord_rpc->Update();
+-    Common::FeralGamemode::Stop();
+-
+     // The emulation is stopped, so closing the window or not does not matter anymore
+     disconnect(render_window, &GRenderWindow::Closed, this, &MainWindow::OnStopGame);
+ 
+@@ -3353,9 +3336,6 @@ void MainWindow::OnStartGame() {
+ 
+     play_time_manager->SetProgramId(QtCommon::system->GetApplicationProcessProgramID());
+     play_time_manager->Start();
+-
+-    discord_rpc->Update();
+-    Common::FeralGamemode::Start();
+ }
+ 
+ void MainWindow::OnRestartGame() {
+@@ -3376,7 +3356,6 @@ void MainWindow::OnPauseGame() {
+     play_time_manager->Stop();
+     UpdateMenuState();
+     AllowOSSleep();
+-    Common::FeralGamemode::Stop();
+ }
+ 
+ void MainWindow::OnPauseContinueGame() {
+@@ -3781,9 +3760,7 @@ void MainWindow::ToggleShowGameName() {
+ 
+ void MainWindow::OnConfigure() {
+     const auto old_theme = UISettings::values.theme;
+-    const bool old_discord_presence = UISettings::values.enable_discord_presence.GetValue();
+     const auto old_language_index = Settings::values.language_index.GetValue();
+-    const bool old_gamemode = UISettings::values.enable_gamemode.GetValue();
+ #ifdef __unix__
+     const bool old_force_x11 = UISettings::values.gui_force_x11.GetValue();
+ #endif
+@@ -3845,12 +3822,6 @@ void MainWindow::OnConfigure() {
+     if (UISettings::values.theme != old_theme) {
+         UpdateUITheme();
+     }
+-    if (UISettings::values.enable_discord_presence.GetValue() != old_discord_presence) {
+-        SetDiscordEnabled(UISettings::values.enable_discord_presence.GetValue());
+-    }
+-    if (UISettings::values.enable_gamemode.GetValue() != old_gamemode) {
+-        SetGamemodeEnabled(UISettings::values.enable_gamemode.GetValue());
+-    }
+ #ifdef __unix__
+     if (UISettings::values.gui_force_x11.GetValue() != old_force_x11) {
+         GraphicsBackend::SetForceX11(UISettings::values.gui_force_x11.GetValue());
+@@ -5712,27 +5683,6 @@ void MainWindow::OnLanguageChanged(const QString& locale) {
+     UpdateWindowTitle();
+ }
+ 
+-void MainWindow::SetDiscordEnabled([[maybe_unused]] bool state) {
+-#ifdef USE_DISCORD_PRESENCE
+-    if (state)
+-        discord_rpc = std::make_unique<DiscordRPC::DiscordImpl>(*QtCommon::system);
+-    else
+-        discord_rpc = std::make_unique<DiscordRPC::NullImpl>();
+-#else
+-    discord_rpc = std::make_unique<DiscordRPC::NullImpl>();
+-#endif
+-    discord_rpc->Update();
+-}
+-
+-void MainWindow::SetGamemodeEnabled(bool state) {
+-    if (emulation_running) {
+-        if (state)
+-            Common::FeralGamemode::Start();
+-        else
+-            Common::FeralGamemode::Stop();
+-    }
+-}
+-
+ void MainWindow::changeEvent(QEvent* event) {
+ #ifdef __unix__
+     // PaletteChange event appears to only reach so far into the GUI, explicitly asking to
+diff --git a/src/yuzu/main_window.h b/src/yuzu/main_window.h
+index 2dda29991f..79c00eaaa8 100644
+--- a/src/yuzu/main_window.h
++++ b/src/yuzu/main_window.h
+@@ -93,10 +93,6 @@ struct KeyboardInitializeParameters;
+ struct ProfileSelectParameters;
+ } // namespace Core::Frontend
+ 
+-namespace DiscordRPC {
+-class DiscordInterface;
+-}
+-
+ namespace PlayTime {
+ class PlayTimeManager;
+ }
+@@ -285,7 +281,6 @@ private:
+     void ShutdownGame();
+     void TerminateEmulationThread();
+ 
+-    void SetDiscordEnabled(bool state);
+     void LoadAmiibo(const QString& filename);
+ 
+     bool SelectAndSetCurrentUser(const Core::Frontend::ProfileSelectParameters& parameters);
+@@ -333,7 +328,6 @@ private:
+     static void HandleSigInterrupt(int);
+     void OnSigInterruptNotifierActivated();
+ #endif
+-    void SetGamemodeEnabled(bool state);
+ 
+     Service::AM::FrontendAppletParameters ApplicationAppletParameters();
+     Service::AM::FrontendAppletParameters LibraryAppletParameters(u64 program_id,
+@@ -503,7 +497,6 @@ private:
+ 
+     std::unique_ptr<Ui::MainWindow> ui;
+ 
+-    std::unique_ptr<DiscordRPC::DiscordInterface> discord_rpc;
+     std::unique_ptr<PlayTime::PlayTimeManager> play_time_manager;
+     std::shared_ptr<InputCommon::InputSubsystem> input_subsystem;
+ 

@@ -3,9 +3,9 @@
 
 EAPI=8
 
-PYTHON_COMPAT=( python3_{13,14} )
-LLVM_COMPAT=( {18..21} )
-EGIT_SUBMODULES=( cxxopts fmt slang sv-elab symfpu )
+PYTHON_COMPAT=(python3_{13,14})
+LLVM_COMPAT=({22,23})
+EGIT_SUBMODULES=( symfpu )
 inherit git-r3 cmake llvm-r2 python-any-r1
 
 DESCRIPTION="Yosys Open SYnthesis Suite. This is a framework for RTL synthesis tools."
@@ -17,23 +17,26 @@ SLOT="0"
 KEYWORDS=""
 IUSE=""
 
-DEPEND="dev-cpp/tomlplusplus
+DEPEND="app-alternatives/lex
+		app-alternatives/yacc
+		dev-cpp/json11
 		dev-embedded/abc
-		dev-libs/boost[python,zlib]
-		dev-libs/libffi
+		dev-embedded/sv-elab
+		dev-lang/slang
 		dev-lang/tcl
-		$(llvm_gen_dep 'llvm-core/clang:${LLVM_SLOT}=')
+		dev-libs/cxxopts
+		dev-libs/libffi
 		media-gfx/graphviz
 		media-gfx/xdot
 		sys-apps/gawk
 		sys-libs/readline
-		sys-libs/zlib
-		"
+		virtual/zlib
+		$(llvm_gen_dep 'llvm-core/clang:${LLVM_SLOT}=')"
 RDEPEND="${DEPEND}"
 BDEPEND="virtual/pkgconfig
-		app-alternatives/lex
-		app-alternatives/yacc
 		"
+
+PATCHES=( "${FILESDIR}/unbundle.patch" )
 
 pkg_setup() {
 	llvm-r2_pkg_setup
@@ -44,8 +47,9 @@ src_configure() {
 	local mycmakeargs=(
 		"-DYOSYS_ABC_EXECUTABLE=${EPREFIX}/usr/bin/abc"
 		"-DYOSYS_INSTALL_DRIVER=ON"
-		"-DYOSYS_USE_BUNDLED_LIBS=OFF"
 		"-DPython3_EXECUTABLE=${PYTHON}"
+		"-DYOSYS_USE_BUNDLED_LIBS=OFF"
+		"-DYOSYS_WITHOUT_SLANG=ON"
 	)
 	cmake_src_configure
 }

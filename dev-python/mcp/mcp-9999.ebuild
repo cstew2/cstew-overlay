@@ -11,17 +11,31 @@ inherit git-r3 distutils-r1
 
 DESCRIPTION="Python SDK for Model Context Protocol servers and clients"
 HOMEPAGE="https://py.sdk.modelcontextprotocol.io/"
-EGIT_SRC_REPO="https://github.com/modelcontextprotocol/python-sdk.git"
+EGIT_REPO_URI="https://github.com/modelcontextprotocol/python-sdk.git"
 
 LICENSE="MIT"
 SLOT="0"
 KEYWORDS=""
 
-DEPEND="dev-python/jinja2
+DEPEND="dev-python/anyio
+		dev-python/httpx2
+		dev-python/mcp-types
+		dev-python/pydantic
+		dev-python/starlette
+		dev-python/sse-starlette
+		dev-python/jsonschema
+		dev-python/python-multipart
+		dev-python/uvicorn
+		dev-python/pyjwt
+		dev-python/uv-dynamic-versioning
+		dev-python/jinja2
 		dev-python/markupsafe
 		dev-python/dunamai
 		dev-python/pathspec
-		dev-pytohn/pluggy
+		dev-python/pluggy
 		dev-python/tomlkit
+		dev-python/typing-extensions
+		dev-python/typing-inspection
+		dev-python/opentelemetry-api
 		dev-python/trove-classifiers"
 RDEPEND="${DEPEND}"

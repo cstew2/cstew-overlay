@@ -1,4 +1,4 @@
-# Copyright 1999-2025 Gentoo Authors
+# Copyright 1999-2026 Gentoo Authors
 # Distributed under the terms of the GNU General Public License v2
 
 EAPI=8
@@ -16,17 +16,17 @@ EGIT_REPO_URI="https://github.com/cupy/cupy.git"
 LICENSE="MIT"
 SLOT="0"
 KEYWORDS="~amd64"
-IUSE="cudnn nccl optuna +scipy test"
+IUSE="clang-cuda cusparselt nccl optuna +scipy test"
 
 RDEPEND=""
 DEPEND="${RDEPEND}
-		cudnn? ( dev-libs/cudnn )
+		dev-python/cuda-core
+		dev-python/numpy
+		dev-python/mypy
+		cusparselt? ( dev-libs/cusparselt )
 		nccl? ( dev-libs/nccl )
 		scipy? ( dev-python/scipy )
 		optuna? ( dev-python/optuna )
-		dev-python/numpy
-		dev-python/fastrlock
-		dev-python/mypy
 		test? ( dev-python/pytest
 				dev-python/hypothesis
 				dev-python/mpmath )"
@@ -34,5 +34,9 @@ BDEPEND=""
 
 src_configure() {
 	default
-	export NVCC="nvcc $(cuda_gccdir -f)"
+	if ! use clang-cuda; then
+		export NVCC="nvcc $(cuda_gccdir -f)"
+	else
+		export NVCC="nvcc $(cuda_clangdir -f)"
+	fi
 }

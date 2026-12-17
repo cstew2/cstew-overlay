@@ -13,7 +13,10 @@ LICENSE="Apache2.0"
 SLOT="0"
 KEYWORDS="~amd64"
 
-DEPEND=">=virtual/jdk-21
+JAVA_PKG_WANT_SOURCE="25"
+JAVA_PKG_WANT_TARGET="25"
+
+DEPEND=">=virtual/jdk-25
 		dev-util/ghidra
 		app-arch/unzip"
 RDEPEND="${DEPEND}"
@@ -22,25 +25,26 @@ BDEPEND=""
 S="${WORKDIR}/GhidraMCP-${PV}"
 
 check_gradle_binary() {
-	gradle_link_target=$(readlink -n ${EPREFIX}/usr/bin/gradle)
+	gradle_link_target=$(readlink -n /usr/bin/gradle)
 	currentver="${gradle_link_target/gradle-bin-/}"
 	requiredver="${GRADLE_VER}"
 	einfo "Gradle version ${currentver} currently set."
-	if [ "$(echo ${currentver} | cut -d. -f1)" -ge "9" ]; then
-		eerror "Selected gradle version ${currentver} is too high. It must be eselected before building ${PN}."
-		die "Please run 'eselect gradle set gradle-bin-XX' when XX is a version of gradle lower than 9."
-	elif [ "$(printf '%s\n' "$requiredver" "$currentver" | sort -V | head -n1)" = "$requiredver" ]; then
+	if [ "$(printf '%s\n' "$requiredver" "$currentver" | sort -V | head -n1)" = "$requiredver" ]; then
 		einfo "Gradle version ${currentver} is >= ${requiredver}, proceeding with build..."
 	else
 		eerror "Gradle version ${requiredver} or higher must be eselected before building ${PN}."
-		die "Please run 'eselect gradle set gradle-bin-XX' when XX is a version of gradle higher than ${requiredver}"
+		die "Please run 'eselect gradle set gradle-bin-XX' when XX is a version of gradle >= ${requiredver}"
 	fi
+}
+
+pkg_setup() {
+	java-pkg-2_pkg_setup
 }
 
 src_compile() {
 	check_gradle_binary
 
-	export GHIDRA_INSTALL_DIR="${EPREFIX}/usr/share/ghidra"
+	export GHIDRA_INSTALL_DIR="${EPREFIX}/opt/ghidra/"
 	export _JAVA_OPTIONS="${_JAVA_OPTIONS} -Duser.home=${T} -Djava.io.tmpdir=${T}"
 
 	gradle \
@@ -61,6 +65,6 @@ src_install() {
 		  -d "${stage}" ||
 		die "Failed to extract GhidraMCP extension"
 
-	insinto "${EPREFIX}/usr/share/ghidra/Ghidra/Extensions"
+	insinto "${EPREFIX}/opt/ghidra/Ghidra/Extensions"
 	doins -r "${stage}"/*
 }

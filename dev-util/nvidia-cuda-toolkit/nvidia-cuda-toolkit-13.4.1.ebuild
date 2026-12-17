@@ -5,7 +5,7 @@
 
 EAPI=8
 
-PYTHON_COMPAT=( python3_{13,14} )
+PYTHON_COMPAT=( python3_{14,15} )
 inherit check-reqs edo toolchain-funcs
 inherit python-r1
 

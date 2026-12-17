@@ -1,5 +1,29 @@
+diff --git a/src/ghidra_mcp/cli.py b/src/ghidra_mcp/cli.py
+index 8edd36b..91a91c6 100644
+--- a/src/ghidra_mcp/cli.py
++++ b/src/ghidra_mcp/cli.py
+@@ -146,7 +146,7 @@ def run_gui(args: argparse.Namespace) -> None:
+             program,
+         )
+         capabilities = set(health.get("capabilities", []))
+-    mcp = create_server(backend, args.mcp_host, args.mcp_port, capabilities)
++    mcp = create_server(backend, capabilities)
+     serve(mcp, args)
+ 
+ 
+@@ -214,6 +214,9 @@ def serve(mcp, args: argparse.Namespace) -> None:
+         path = "/mcp" if args.transport == "streamable-http" else "/sse"
+         logger.info("Serving MCP on http://%s:%d%s", args.mcp_host, args.mcp_port, path)
+     try:
+-        mcp.run(transport=args.transport)
++        mcp.run(transport=args.transport,
++                host=args.mcp_host,
++                port=args.mcp_port)
++        
+     except KeyboardInterrupt:
+         pass
 diff --git a/src/ghidra_mcp/server.py b/src/ghidra_mcp/server.py
-index d9110fc..028544b 100644
+index d9110fc..31f9622 100644
 --- a/src/ghidra_mcp/server.py
 +++ b/src/ghidra_mcp/server.py
 @@ -4,8 +4,8 @@ from __future__ import annotations
@@ -13,9 +37,12 @@ index d9110fc..028544b 100644
  
  from ghidra_mcp.backend import BackendError, GhidraBackend
  
-@@ -28,13 +28,14 @@ def create_server(
-     host: str = "127.0.0.1",
-     port: int = 8081,
+@@ -25,16 +25,14 @@ Result = dict[str, Any]
+ 
+ def create_server(
+     backend: GhidraBackend,
+-    host: str = "127.0.0.1",
+-    port: int = 8081,
      capabilities: set[str] | None = None,
 -) -> FastMCP:
 +) -> MCPServer:
@@ -25,8 +52,7 @@ index d9110fc..028544b 100644
      startup) every tool is registered.
      """
 -    mcp = FastMCP("ghidra-mcp", instructions=INSTRUCTIONS, host=host, port=port)
-+    mcp = MCPServer("ghidra-mcp")
-+    mcp.run(instructions=INSTRUCTIONS, host=host, port=port)
++    mcp = MCPServer("ghidra-mcp", instructions=INSTRUCTIONS)
      gui_context = capabilities is None or CAP_GUI_CONTEXT in capabilities
  
      def call(method: str, endpoint: str, **params: Any) -> Any:

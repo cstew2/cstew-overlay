@@ -1,0 +1,15 @@
+BDEPEND=>=dev-vcs/git-1.8.2.1[curl] app-alternatives/ninja >=dev-build/cmake-3.28.5
+DEFINED_PHASES=compile configure install prepare test unpack
+DEPEND=app-arch/lz4 app-arch/unzip app-arch/zstd dev-libs/boost dev-libs/libfmt dev-libs/libusb dev-libs/mcl dev-libs/openssl dev-libs/quazip dev-libs/sirit dev-libs/xbyak dev-python/zbic dev-cpp/nlohmann_json dev-cpp/simpleini dev-qt/qtbase:6[network,concurrent,dbus,gui,widgets] dev-qt/qtcharts dev-util/spirv-tools dev-util/spirv-headers dev-util/vulkan-headers dev-util/vulkan-utility-libraries dev-util/glslang net-libs/enet media-gfx/renderdoc media-libs/cubeb media-libs/libsdl3[vulkan,udev,opengl] media-libs/libva media-libs/opus media-libs/VulkanMemoryAllocator media-video/ffmpeg virtual/zlib test? ( dev-cpp/catch dev-libs/oaknut )
+DESCRIPTION=VERY experimental Nintendo Switch 2 emulator
+EAPI=8
+HOMEPAGE=https://github.com/zortos293/Lichii/
+INHERIT=git-r3 cmake
+IUSE=test
+KEYWORDS=~amd64
+LICENSE=GPL-3
+PROPERTIES=live
+RDEPEND=app-arch/lz4 app-arch/unzip app-arch/zstd dev-libs/boost dev-libs/libfmt dev-libs/libusb dev-libs/mcl dev-libs/openssl dev-libs/quazip dev-libs/sirit dev-libs/xbyak dev-python/zbic dev-cpp/nlohmann_json dev-cpp/simpleini dev-qt/qtbase:6[network,concurrent,dbus,gui,widgets] dev-qt/qtcharts dev-util/spirv-tools dev-util/spirv-headers dev-util/vulkan-headers dev-util/vulkan-utility-libraries dev-util/glslang net-libs/enet media-gfx/renderdoc media-libs/cubeb media-libs/libsdl3[vulkan,udev,opengl] media-libs/libva media-libs/opus media-libs/VulkanMemoryAllocator media-video/ffmpeg virtual/zlib test? ( dev-cpp/catch dev-libs/oaknut )
+SLOT=0
+_eclasses_=git-r3	e6c2f983e006e805160436c75a0c1562	toolchain-funcs	58a918e3a42d0156f010dcfd43725be5	flag-o-matic	fd3558f73f6503093adee69adf41020d	multiprocessing	45d0620f25c2f063ad6276ecd9ed9399	ninja-utils	d063ea1900a793f93eb095010d6d9156	xdg-utils	42869b3c8d86a70ef3cf75165a395e09	cmake	3530055400d05e64deaba3042af30af6
+_md5_=883bf55abe90ba31d4f44c05fd4dfa02
